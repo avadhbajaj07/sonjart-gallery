@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { checkBotId } from 'botid/server';
 import nodemailer from 'nodemailer';
 
 const EMAIL_REGEX = /^[^\s@<>(),;:"[\]\\]+@[^\s@<>(),;:"[\]\\]+\.[^\s@<>(),;:"[\]\\]{2,}$/;
@@ -94,6 +95,15 @@ export async function POST(req: Request) {
   try {
     if (!isAllowedOrigin(req)) {
       return NextResponse.json({ error: 'Forbidden origin.' }, { status: 403 });
+    }
+
+    // Verify request originates from a real browser session (Vercel BotID)
+    const botVerification = await checkBotId();
+    if (botVerification.isBot) {
+      return NextResponse.json(
+        { error: 'Automated submissions are not allowed.' },
+        { status: 403 }
+      );
     }
 
     if (isRateLimited(req)) {
