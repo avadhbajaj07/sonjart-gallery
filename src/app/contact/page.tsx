@@ -1,18 +1,26 @@
 'use client';
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 
 export default function Contact() {
   const [status, setStatus] = useState('idle');
+  const formStartedAtRef = useRef<number>(0);
+
+  useEffect(() => {
+    formStartedAtRef.current = Date.now();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setStatus('submitting');
+    const form = e.currentTarget;
     
-    const formData = new FormData(e.currentTarget);
+    const formData = new FormData(form);
     const data = {
       name: formData.get('name'),
       email: formData.get('email'),
       message: formData.get('message'),
+      website: formData.get('website'),
+      elapsedMs: formStartedAtRef.current ? Date.now() - formStartedAtRef.current : 0,
     };
 
     try {
@@ -22,17 +30,21 @@ export default function Contact() {
         body: JSON.stringify(data),
       });
       
-      if (!response.ok) throw new Error('Failed to send message');
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(result?.error || 'Failed to send message');
+      }
       
       setStatus('success');
       setTimeout(() => {
         setStatus('idle');
-        (e.target as HTMLFormElement).reset();
+        formStartedAtRef.current = Date.now();
+        form.reset();
       }, 3000);
     } catch (error) {
       console.error(error);
       setStatus('error');
-      alert('There was a problem sending your message. Please try again later.');
+      alert(error instanceof Error ? error.message : 'There was a problem sending your message. Please try again later.');
     }
   };
 
@@ -59,7 +71,15 @@ export default function Contact() {
               <p>Your message has been received.</p>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '2rem', position: 'relative' }}>
+              <input
+                type="text"
+                name="website"
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', opacity: 0, pointerEvents: 'none' }}
+              />
               <input required name="name" type="text" placeholder="Name" style={{ width: '100%', padding: '1rem', background: 'transparent', border: 'none', borderBottom: '1px solid var(--color-border)', color: 'white', outline: 'none', fontSize: '1rem' }} />
               <input required name="email" type="email" placeholder="Email" style={{ width: '100%', padding: '1rem', background: 'transparent', border: 'none', borderBottom: '1px solid var(--color-border)', color: 'white', outline: 'none', fontSize: '1rem' }} />
               <textarea required name="message" placeholder="Message" rows={5} style={{ width: '100%', padding: '1rem', background: 'transparent', border: 'none', borderBottom: '1px solid var(--color-border)', color: 'white', outline: 'none', fontSize: '1rem', resize: 'vertical' }} />

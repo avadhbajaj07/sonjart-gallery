@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 
@@ -15,6 +15,13 @@ export default function InterestFormModal({
   artistName: string; 
 }) {
   const [status, setStatus] = useState('idle');
+  const formStartedAtRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (isOpen) {
+      formStartedAtRef.current = Date.now();
+    }
+  }, [isOpen]);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -25,7 +32,9 @@ export default function InterestFormModal({
       name: formData.get('name'),
       email: formData.get('email'),
       message: formData.get('message'),
-      artwork: `${artworkTitle} by ${artistName}`
+      artwork: `${artworkTitle} by ${artistName}`,
+      website: formData.get('website'),
+      elapsedMs: formStartedAtRef.current ? Date.now() - formStartedAtRef.current : 0,
     };
 
     try {
@@ -35,7 +44,10 @@ export default function InterestFormModal({
         body: JSON.stringify(data),
       });
       
-      if (!response.ok) throw new Error('Failed to send message');
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(result?.error || 'Failed to send message');
+      }
       
       setStatus('success');
       setTimeout(() => {
@@ -45,7 +57,7 @@ export default function InterestFormModal({
     } catch (error) {
       console.error(error);
       setStatus('error');
-      alert('There was a problem sending your inquiry. Please try again later.');
+      alert(error instanceof Error ? error.message : 'There was a problem sending your inquiry. Please try again later.');
     }
   };
 
@@ -120,7 +132,15 @@ export default function InterestFormModal({
                 <p>Thank you. Your inquiry has been sent to info@sonjart.ch. We will be in touch shortly.</p>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+              <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', position: 'relative' }}>
+                <input
+                  type="text"
+                  name="website"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', opacity: 0, pointerEvents: 'none' }}
+                />
                 <div>
                   <label style={{ display: 'block', fontSize: '0.875rem', marginBottom: '0.5rem', color: 'var(--color-grey-medium)' }}>Name</label>
                   <input required name="name" type="text" style={{ width: '100%', padding: '0.75rem', backgroundColor: 'transparent', border: '1px solid var(--color-border)', color: 'white', outline: 'none' }} />
